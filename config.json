@@ -1,0 +1,10 @@
+{
+    "app_id": "请填写你的飞书应用 App ID",
+    "app_secret": "请填写你的飞书应用 App Secret",
+    "approval_code": "请填写审批流程 Code",
+    "tax_open_id": "请填写税务审批人的 open_id",
+    "template_dir": "templates",
+    "output_dir": "output",
+    "comment_text": "已自动生成发票PDF",
+    "user_id_type": "open_id"
+}
