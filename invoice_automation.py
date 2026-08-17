@@ -38,6 +38,7 @@ import datetime
 import argparse
 import logging
 import traceback
+from xml.sax.saxutils import escape
 
 import requests
 
@@ -76,7 +77,7 @@ def load_config():
     # 默认值
     config.setdefault("template_dir", "templates")
     config.setdefault("output_dir", "output")
-    config.setdefault("comment_text", "已自动生成发票PDF，请税务人员审核确认后点击同意。")
+    config.setdefault("comment_text", "已自动生成发票PDF")
     config.setdefault("user_id_type", "open_id")
 
     # 确保输出目录存在
@@ -401,10 +402,10 @@ def replace_placeholders_in_docx(template_path, replacements, output_path):
         # 2a. 先移除 Word 字段代码（防止替换后字段引用失效产生错误）
         content = remove_word_field_codes(content)
 
-        # 2b. 替换占位符
+        # 2b. 替换占位符（值需 XML 转义，防止 & < > 等字符破坏 document.xml）
         for placeholder, value in replacements.items():
             old_count = content.count(placeholder)
-            content = content.replace(placeholder, str(value))
+            content = content.replace(placeholder, escape(str(value)))
             logger.info(f"  替换 {placeholder} -> {value}  (共 {old_count} 处)")
 
         with open(doc_xml_path, "w", encoding="utf-8") as f:
@@ -422,7 +423,7 @@ def replace_placeholders_in_docx(template_path, replacements, output_path):
                         # 同样清理字段代码
                         fcontent = remove_word_field_codes(fcontent)
                         for placeholder, value in replacements.items():
-                            fcontent = fcontent.replace(placeholder, str(value))
+                            fcontent = fcontent.replace(placeholder, escape(str(value)))
                         with open(fpath, "w", encoding="utf-8") as f:
                             f.write(fcontent)
 
@@ -719,8 +720,8 @@ def process_instance(feishu, instance_id, config, processed, dry_run=False):
     # 生成日期和序号
     today = datetime.date.today()
     today_str = today.strftime("%Y%m%d")
-    months_en = ["January", "February", "March", "April", "May", "June",
-                 "July", "August", "September", "October", "November", "December"]
+    months_en = ["Jan", "Feb", "Mar", "Apr", "May", "June",
+                 "July", "Aug", "Sep", "Oct", "Nov", "Dec"]
     invoice_date = f"{months_en[today.month - 1]} {today.day}, {today.year}"
     sequence = generate_sequence_number(processed, today_str)
 
@@ -767,7 +768,7 @@ def process_instance(feishu, instance_id, config, processed, dry_run=False):
     file_code, file_url = feishu.upload_file(config["approval_code"], pdf_output)
 
     # 创建评论并附上 PDF
-    comment_content = config.get("comment_text", "已自动生成发票PDF，请审核确认。")
+    comment_content = config.get("comment_text", "已自动生成发票PDF")
     file_size = os.path.getsize(pdf_output)
 
     tax_open_id = config.get("tax_open_id", "")
@@ -804,7 +805,7 @@ def main():
     parser = argparse.ArgumentParser(description="飞书审批发票开具自动化")
     parser.add_argument("--dry-run", action="store_true", help="只查询不处理")
     parser.add_argument("--verbose", "-v", action="store_true", help="详细日志")
-    parser.add_argument("--days", type=int, default=5, help="查询最近多少天的实例（默认5天）")
+    parser.add_argument("--days", type=int, default=1, help="查询最近多少天的实例（默认7天）")
     parser.add_argument("--limit", type=int, default=0, help="最多处理多少个实例（0=不限制）")
     args = parser.parse_args()
 
